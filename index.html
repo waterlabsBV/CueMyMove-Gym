@@ -83,11 +83,25 @@ button,input,textarea,select,.btn{font:inherit;color:inherit;border:1px solid va
 }
 body{font-size:16px}#modelCheck{font-size:14px;color:var(--c);padding:4px 8px;opacity:1}#language{font-size:16px;padding:7px;min-height:44px}#top>div{flex:1;min-width:120px}#top h1{font-size:clamp(17px,3vw,26px)}#top{gap:4px}#fresh{font-size:14px}#feedback{overflow-wrap:anywhere}
 @media(max-width:760px){.brand span{display:none}header{gap:5px}.brand{font-size:17px}#modelCheck{max-width:48%}#language{max-width:42%}#loop{font-size:14px}}
-#targetToggle{width:100%;margin-top:8px;font-size:14px;color:var(--m)}#targetToggle[aria-pressed=true]{color:var(--a);border-color:#506841}</style>
+#targetToggle{width:100%;margin-top:8px;font-size:14px;color:var(--m)}#targetToggle[aria-pressed=true]{color:var(--a);border-color:#506841} .coachNav{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--l);gap:4px}
+.coachNav button{font-size:14px;color:var(--c);padding:6px 3px;min-height:44px}
+#historyBtn:before{content:'↗';font-size:18px}#savedAim{color:var(--a)}
+.coachStats,.feel>div,.historyBars{display:flex;gap:8px;margin:12px 0}
+.coachStats>div{flex:1;background:#0a1719;padding:12px;border-radius:12px}
+.coachStats strong{display:block;color:var(--a);font-size:21px;font-variant-numeric:tabular-nums}
+.coachStats>div:not(:last-child) strong{color:#80cfff}
+.feel{margin:18px 0}.feel button{flex:1;padding:8px 4px;min-height:44px}
+.feel button[aria-pressed=true]{color:#102209;background:var(--a)}
+.historyBars{align-items:flex-end;text-align:center}.historyBars>div{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.historyBars i{display:block;background:var(--c);border-radius:4px;margin:6px auto;width:70%}.historyBars>div:last-child i{background:var(--a)}
+.past{padding:14px;background:#0f1b1e;border-radius:14px}.past h3,.past p{margin:10px 0}
+#sampleLesson{overflow-wrap:anywhere}#sampleLesson h2{margin:10px 0}
+@media(max-width:760px){.duet video{height:30svh}#sampleLesson{padding:10px}.coachStats>div{padding:8px}.coachStats strong{font-size:18px}}
+</style>
 <main>
 <header><div class="brand"><svg width="35" height="32" viewBox="0 0 38 32" fill="none" stroke="#bdfa76" stroke-width="4" stroke-linejoin="round"><path d="M2 28 16 4 22 14 26 8 36 28H2 M12 28 22 14"/><circle cx="27" cy="21" r="2" fill="#bdfa76" stroke="none"/></svg>CueMyMove <span>CLIMB</span></div><select aria-label="Language · Langue · Idioma · Sprache" id="language" onchange="languageChange(this.value)"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select><button hidden class="flat" id="fresh" onclick="freshStart()">New move</button>
 <div class="row" id="dock"><button class="phoneOnly" onclick="$('feedback').scrollIntoView({block:'start'})">Coach ↓</button><button class="pri" onclick="recordAttempt()">●  Record</button><button onclick="document.getElementById('quickFile').click()">Import clip</button><input hidden type="file" id="phoneClip" accept="video/*" capture="environment" onchange="if(this.files[0])loadPhoneClip(this.files[0]);this.value=''"><input hidden type="file" id="quickFile" accept="video/*" onchange="if(this.files[0])loadFilm(this.files[0],this.files[0].name);this.value=''"></div></header>
-<div id="top" class="between"><div><div class="tiny cyan" id="type">Climbing analysis</div><h1 id="route">Chiba · High step</h1></div><button id="modelCheck" class="flat" onclick="warmUp().catch(()=>{})">Check analysis</button></div>
+<div class="coachNav"><button class="flat" id="historyBtn" onclick="openHistory()">My progress</button><button class="flat" id="savedAim" onclick="openHistory()" hidden></button></div><div id="top" class="between"><div><div class="tiny cyan" id="type">Climbing analysis</div><h1 id="route">Chiba · High step</h1></div><button id="modelCheck" class="flat" onclick="warmUp().catch(()=>{})">Check analysis</button></div>
 <div class="layout"><div>
 <div class="panel"><div class="stage" id="stage" onclick="if(event.target!==ink&&!editor&&!busy)toggle()"><video id="film" playsinline muted preload="auto"></video><canvas id="ink"></canvas><output id="clock"></output><div class="tag" id="badge">Loading film…</div></div>
 <div id="edit" hidden></div>
@@ -507,6 +521,7 @@ async function scan(auto=false){
  }
  if(stop){jump(was);if(auto)retryReport('Scan cancelled.');return}
  const tracking=followClimber(rows,ratio(),hz)
+ if(auto&&incoming)clipKey=await clipDigest(incoming)
  const dense=rows;let report=auto?analyseMotion(rows,ratio(),hz,problem):null
  if(report)report.tracking=tracking
  if(auto)rows=rows.filter((_,i)=>i%(hz/4)===0||report.findings.some(f=>f.t===rows[i].t)||rows[i].t===report.preview)
@@ -540,7 +555,7 @@ async function scan(auto=false){
  if(auto){
  crux=report.findings.length?report.preview:null; $('cruxName').value=report.findings[0]?.kind||''
  $('eventInfo').textContent=crux===null?'No reliable priority move.':'Automatic movement focus at '+seconds(crux)+'. No manual marking required.'
- showReport();prepareComparison(report,dense,ratio(),scene);renderMovement(report)
+ showReport();prepareComparison(report,dense,ratio(),scene);delete report.cueCandidates;renderMovement(report)
  }else notify(summary)
  }catch(e){if(auto)retryReport(e.message);else notify(e.message);jump(was)}
  finally{busy=false;modal.close();tick()}
@@ -973,6 +988,7 @@ function analyseMotion(rows,aspect,hz,problem=''){
  unique.push(m)
  }
  result.phrases=unique.length
+ result.cueCandidates=unique
  const hands=unique.filter(e=>e.k===2||e.k===3),paired=hands.filter(e=>e.lag!==null)
  result.reaches=hands.length
  if(paired.length){
@@ -1242,10 +1258,12 @@ function beginTake(file,j){
  oldUrl=null
  $('insights').open=false
  $('feedback').textContent=tr('loading')
- $('fresh').hidden=!lastTake
+ coachBar()
 }
 function freshStart(){
+ coachBook.active=null;saveBook()
  lastTake=priorTake=reviewPair=null
+ if(assessment)assessment.lesson=null
  if(oldUrl)URL.revokeObjectURL(oldUrl)
  oldUrl=null
  $('fresh').hidden=true
@@ -1299,6 +1317,7 @@ function prepareComparison(r,rows,aspect,scene){
  if(!incoming||r.good<r.total*.55||r.unstable>r.total*.15||r.group||r.problem)return
  const take={file:incoming,parts:r.findings.map((f,i)=>signature(f,rows,aspect,r.hz,i)).filter(Boolean),scene,hz:r.hz}
  r.eligible=take.parts.map(x=>x.i)
+ if(resolveCoach(r,take,r.cueCandidates||r.findings,rows,aspect))return
  if(!take.parts.length)return
  if(!sameTake(lastTake?.file,incoming)){
   if(sameTake(priorTake?.file,incoming)){r.duplicate=true;return}
@@ -1308,12 +1327,22 @@ function prepareComparison(r,rows,aspect,scene){
  $('fresh').hidden=false
  if(priorTake&&!r.duplicate)reviewPair=matchTake(take,priorTake)
  r.baseline=true
+ const focus=pickFocus(r,reviewPair,true)
+ if(focus&&!r.duplicate){
+  const part=take.parts.find(a=>a.i===focus.i)
+  if(part){teach(r,take,focus,part);take.lesson=r.lesson;reviewPair=null}
+ }
 }
 function feedbackError(message,retry=true){
  $('feedback').innerHTML='<h2>'+tr('error')+'</h2><p>'+esc(lang==='en'?message:message===tr('offline')?message:tr('lost'))+'</p>'+(retry?'<button onclick="runAuto()">'+tr('retry')+'</button>':'')
 }
 function presentAssessment(r){
  trackingBadge(r)
+ if(which<0&&r.lesson&&activeSet()?.id===r.lesson.id)return renderLesson(r)
+ if(which<0&&r.waiting){
+  $('feedback').innerHTML='<div class="tiny cyan">'+tr('history')+'</div><h2>'+tr('active')+'</h2><p>'+tr(r.waiting)+'</p><button onclick="freshStart();if(incoming)runAuto()">'+tr('fresh')+'</button>'
+  return
+ }
  if(r.tracking?.ambiguous){
  $('feedback').innerHTML='<h2>'+tr('uncertain')+'</h2><p>'+tr('closer')+'</p>'
  return
@@ -1343,16 +1372,7 @@ function presentAssessment(r){
  $('feedback').innerHTML='<div class="tiny cyan">'+(focus?'Training focus · '+focus.reason:'Movement review')+'</div><h2>'+esc(title)+'</h2><p>'+esc(seen)+'</p>'+(comparison?'<p>'+esc(comparison)+'</p>':'')+plan+'<div class="row"><button class="pri" onclick="reviewClip('+i+')">↻ Replay at ½× · '+seconds(f.t)+'</button>'+(pair?'<button onclick="comparePassage()">Watch both</button>':match?'<button onclick="comparePassage()">Compare another passage</button>':'')+'</div>'+drill+(allowed?trainingCheck():'')+'<p class="minor">'+esc(note)+'</p>'
  jump(f.t)
 }
-function comparePassage(){
- const p=reviewPair
- if(!p)return
- if(!oldUrl)oldUrl=URL.createObjectURL(priorTake.file)
- popup(tr('both'),'<div class="duet"><div>'+tr('previous')+'<video muted playsinline id="earlier"></video></div><div>'+tr('current')+'<video muted playsinline id="later"></video></div></div><p>'+tr('slide')+'</p><input aria-label="Movement phase" type="range" min="0" max="'+(p.map.length-1)+'" value="0" id="phase" style="width:100%">')
- const phase=$('phase'),left=$('earlier'),right=$('later')
- phase.oninput=()=>{if(reviewPair!==p)return;const [now,then]=p.map[+phase.value];if(left.readyState)left.currentTime=p.b.f.start+then/priorTake.hz;if(right.readyState)right.currentTime=p.a.f.start+now/lastTake.hz}
- left.onloadedmetadata=right.onloadedmetadata=phase.oninput
- left.src=oldUrl;right.src=url
-}
+function comparePassage(){coachPaths()}
 
 // Movement experiments selected by the same evidence as the main cue.
 function trainerPlan(skill,part,lag){
@@ -1468,7 +1488,7 @@ save|Save video ↓|Enregistrer la vidéo ↓|Guardar vídeo ↓|Video speichern
 target|Climber tracked|Suivi du grimpeur|Seguimiento|Person verfolgt
 uncertain|Which climber?|Plusieurs grimpeurs possibles|Varias personas escalando|Mehrere mögliche Personen
 closer|Two movement tracks look equally likely. Centre the intended climber and try a tighter clip. The previous reference is unchanged.|Deux trajectoires se ressemblent. Centre la personne à suivre et resserre le cadrage. La référence précédente reste inchangée.|Hay dos trayectorias igual de probables. Centra a quien quieras seguir y ajusta el encuadre. Se mantiene la referencia anterior.|Zwei Bewegungsverläufe sind ähnlich wahrscheinlich. Filme die gewünschte Person mittig und etwas näher. Die bisherige Referenz bleibt erhalten.
-hint|Centre the climber for 5–15 s, hands and feet visible. Keep the phone fixed and this tab open for both tries. Video analysis runs on your device. Save each clip before starting another.|Centre la personne à suivre pendant 5 à 15 s, mains et pieds visibles. Garde le téléphone fixe et cet onglet ouvert pour les deux essais. La vidéo est analysée sur ton appareil. Enregistre chaque vidéo avant de passer à la suivante.|Centra a quien quieras seguir durante 5–15 s con manos y pies visibles. Mantén el móvil fijo y esta pestaña abierta para ambos intentos. El análisis se realiza en tu dispositivo. Guarda cada vídeo antes del siguiente.|Filme die gewünschte Person mittig 5–15 Sekunden lang mit sichtbaren Händen und Füßen. Lass das Handy für beide Versuche an derselben Stelle und den Tab geöffnet. Die Analyse läuft auf deinem Gerät. Speichere jedes Video vor dem nächsten Versuch.
+hint|Centre the climber for 5–15 s, hands and feet visible. Keep the phone fixed. Stay in this tab for paired video replay. Video analysis runs on your device. Save each clip before starting another.|Centre la personne à suivre pendant 5 à 15 s, mains et pieds visibles. Garde le téléphone fixe et cet onglet ouvert pour les deux essais. La vidéo est analysée sur ton appareil. Enregistre chaque vidéo avant de passer à la suivante.|Centra a quien quieras seguir durante 5–15 s con manos y pies visibles. Mantén el móvil fijo y esta pestaña abierta para ambos intentos. El análisis se realiza en tu dispositivo. Guarda cada vídeo antes del siguiente.|Filme die gewünschte Person mittig 5–15 Sekunden lang mit sichtbaren Händen und Füßen. Lass das Handy für beide Versuche an derselben Stelle und den Tab geöffnet. Die Analyse läuft auf deinem Gerät. Speichere jedes Video vor dem nächsten Versuch.
 lab|Movement details & replay tools|Analyse avancée (anglais)|Análisis avanzado (inglés)|Details und Werkzeuge (Englisch)
 log|Session notes and progress|Carnet (anglais)|Diario (inglés)|Trainingstagebuch (Englisch)
 privacy|Privacy and credits|Confidentialité et crédits (anglais)|Privacidad y créditos (inglés)|Datenschutz und Quellen (Englisch)
@@ -1559,7 +1579,7 @@ function languageChange(code,initial=false){
  $('language').value=lang
  const labels={'#dock button:nth-child(1)':tr('coach')+' ↓','#dock button:nth-child(2)':'● '+tr('record'),'#dock button:nth-child(3)':tr('import'),'#fresh':tr('fresh'),'#loop':tr('loop'),'#download':tr('save'),'#gymHint':tr('hint'),'#insights>summary':tr('lab'),'#advanced>summary':tr('log'),'footer summary':tr('privacy')}
  for(const [selector,txt] of Object.entries(labels)){let el=document.querySelector(selector);if(el)el.textContent=txt}
- modelLabel(readiness)
+ coachBar();modelLabel(readiness)
  if(!initial){
  localHead()
  if(assessment){
@@ -1702,6 +1722,255 @@ function trackingBadge(r){
 function toggleTarget(){showTarget=!showTarget;$('targetToggle').setAttribute('aria-pressed',String(showTarget));draw()}
 
 
+// Store compact movement templates and results only. Video and thumbnails stay in memory.
+const coachKey='cmm-climb-coach-v1'
+let coachBook={active:null,sets:[]},diskOK=true,clipKey='',memoryOff=false
+function readBook(){
+ try{
+  const data=JSON.parse(localStorage.getItem(coachKey)||'null')
+  if(data&&Array.isArray(data.sets)&&data.sets.every(s=>Array.isArray(s.rows)&&s.rows.length&&s.ref?.parts?.[0]?.seq?.length&&['pause','sway','retrace','early','late'].includes(s.goal.key))){
+   coachBook=data;memoryOff=!!data.off
+  }
+ }catch{diskOK=false}
+}
+function saveBook(){
+ try{localStorage.setItem(coachKey,JSON.stringify(memoryOff?{off:true,sets:[],active:null}:coachBook));diskOK=true}catch{diskOK=false}
+ coachBar()
+}
+function activeSet(){return coachBook.sets.find(s=>s.id===coachBook.active)}
+function coachBar(){
+ const s=activeSet()
+ $('historyBtn').textContent=tr('history')+(s?' · '+s.rows.length:'')
+ $('savedAim').hidden=!s
+ $('savedAim').textContent=s?tr(s.goal.area)+' · '+tr('parts').split(',')[s.goal.k]:''
+ $('fresh').hidden=!lastTake&&!s
+}
+async function clipDigest(blob){
+ if(!blob?.slice||!blob.size)return ''
+ const bytes=new Uint8Array(await new Blob([blob.slice(0,32768),blob.slice(Math.floor(blob.size/2),Math.floor(blob.size/2)+32768),blob.slice(-32768)]).arrayBuffer())
+ let hash=2166136261
+ for(const x of bytes)hash=Math.imul(hash^x,16777619)
+ return blob.size+'-'+(hash>>>0)
+}
+function compactRef(take,a){
+ const {seq,k,aspect,size,f}=a
+ return {scene:take.scene,hz:take.hz,parts:[{seq:seq.map(row=>row.map(v=>+v.toFixed(5))),k,aspect,size,f:{k,start:f.start,end:f.end,t:f.t,lag:f.lag,interruptions:f.interruptions,evidence:f.evidence}}]}
+}
+function metric(goal,f){
+ if(goal.key==='pause')return typeof f.interruptions==='boolean'?Number(f.interruptions):null
+ if(goal.skill==='timing')return valid(f.lag)?f.lag:null
+ const v=f.evidence?.[goal.key]
+ return valid(v)?v:null
+}
+function verdict(goal,old,now){
+ if(!valid(now)||!valid(old))return 'unknown'
+ const diff=Math.abs(old)-Math.abs(now)
+ const margin=goal.key==='pause'?.5:goal.skill==='timing'?.18:.075
+ return Math.abs(diff)<margin?'stable':diff>0?'toward':'away'
+}
+function goalCue(g){return tr('aim'+g.key)}
+function showNumber(g,n){
+ if(!valid(n))return '—'
+ if(g.key==='pause')return tr(n?'restart':'flow')
+ if(g.skill==='timing')return (n>0?'+':'')+n.toLocaleString(lang,{minimumFractionDigits:2,maximumFractionDigits:2})+' s'
+ return Math.round(100*n)+'%'
+}
+function teach(r,take,focus,part){
+ const g={key:focus.key,skill:focus.skill,area:focus.area,k:part.k}
+ if(!valid(metric(g,part.f)))return
+ const set={id:Date.now(),goal:g,rows:[],ref:compactRef(take,part)}
+ coachBook.sets.unshift(set);coachBook.sets.length=Math.min(8,coachBook.sets.length)
+ coachBook.active=set.id
+ logTrial(r,set,take,part)
+}
+function logTrial(r,s,take,a){
+ const val=metric(s.goal,a.f)
+ const prev=s.rows.at(-1)
+ const row={ts:Date.now(),num:(prev?.num||0)+1,value:val,clip:clipKey,t:a.f.t,finish:!!a.f.braking,vote:'',result:prev?verdict(s.goal,prev.value,val):'base'}
+ if(!valid(val)){r.waiting='unknown';return}
+ if(s.rows.length>=30)s.rows.splice(1,1)
+ s.rows.push(row);s.ref=compactRef(take,a)
+ r.lesson={id:s.id,num:row.num,i:a.i}
+ take.coachID=s.id
+ saveBook()
+}
+function resolveCoach(r,take,all,rows,aspect){
+ const s=activeSet()
+ if(!s)return false
+ if(clipKey&&s.rows.some(x=>x.clip===clipKey)){
+  r.waiting='duplicate';r.duplicate=true
+  if(lastTake?.file===incoming&&s.rows.at(-1).clip===clipKey){
+   r.waiting=null;r.baseline=true;r.lesson=lastTake.lesson
+   reviewPair=lastTake.pair||null
+  }
+  return true
+ }
+ const extra=all.filter(f=>f.k===s.goal.k&&!r.findings.includes(f)).map(f=>signature(f,rows,aspect,r.hz,-1)).filter(Boolean)
+ const pair=matchTake({...take,parts:[...take.parts,...extra]},s.ref)
+ if(!pair){r.waiting='different';return true}
+ const a=pair.a
+ if(a.i<0){
+  a.f.evidence=movementEvidence(a.f,rows,aspect,r.hz)
+  a.i=r.findings.length;r.findings.push(a.f);take.parts.push(a)
+ }
+ logTrial(r,s,take,a)
+ if(!r.lesson)return true
+ priorTake=lastTake?.coachID===s.id?lastTake:null
+ lastTake=take
+ reviewPair=pair
+ take.lesson=r.lesson;take.pair=reviewPair;r.baseline=true
+ return true
+}
+function progressBars(g,rows){
+ const recent=rows.slice(-6),max=Math.max(.01,...recent.map(a=>Math.abs(a.value)))
+ return '<div class="historyBars">'+recent.map(a=>'<div><b>'+showNumber(g,a.value)+'</b><i style="height:'+Math.max(3,Math.round(32*Math.abs(a.value)/max))+'px"></i><small>#'+a.num+'</small></div>').join('')+'</div>'
+}
+function lessonMarkup(s,n,demo=false){
+ const idx=s.rows.findIndex(v=>v.num===n),row=s.rows[idx],prev=s.rows[idx-1],g=s.goal
+ const result=row.result,feel=row.vote
+ const status=feel==='worse'?'rethink':feel==='better'&&result==='toward'?'confirmed':feel==='better'?'feltBetter':feel==='same'?'sameFeel':result
+ const repeated=idx>1&&[prev,row].every(x=>['better','same'].includes(x.vote)&&verdict(g,s.rows[0].value,x.value)==='toward')
+ const advice=repeated?'repeatGain':!feel&&prev?.vote==='worse'?'priorControl':feel==='worse'?'restore':feel==='better'?'reproduce':result==='toward'?'verify':result==='away'?'smaller':result==='stable'?'vary':'repeatFilm'
+ const vals=prev?[prev,row]:[row]
+ const stat=vals.map((a,i)=>'<div><small>'+tr(prev&&!i?'previous':'current')+' · #'+a.num+'</small><strong>'+showNumber(g,a.value)+'</strong></div>').join('')
+ const chips=['better','same','worse'].map(k=>'<button aria-pressed="'+(feel===k)+'" onclick="rateMove(\''+k+'\','+demo+')">'+tr(k)+'</button>').join('')
+ return '<div class="tiny cyan">'+(demo?tr('illustration'):tr(g.area)+' · '+tr('parts').split(',')[g.k])+'</div><h2>'+tr(status)+'</h2><p>'+goalCue(g)+'</p><div class="coachStats">'+stat+'</div><small>'+tr(g.skill==='timing'?'timeKey':g.key+'Key')+'</small>'+
+ (idx>1?'<p class="minor">'+tr('baseLine')+' '+showNumber(g,s.rows[0].value)+' · '+tr(verdict(g,s.rows[0].value,row.value))+'</p>':'')+
+ (prev?'<div class="feel"><strong>'+tr('control')+'</strong><div>'+chips+'</div></div>':'')+
+ '<div class="nextcue"><strong>'+tr('next')+'</strong><p>'+tr(advice)+'</p></div>'
+}
+function renderLesson(r){
+ const s=activeSet(),l=r.lesson
+ if(!s||s.id!==l.id)return
+ const g=s.goal,f=r.findings[l.i],row=s.rows.find(a=>a.num===l.num)
+ if(!row)return
+ const part=tr('parts').split(',')[g.k]
+ const drill=lang==='en'?trainerCard(g.skill,part,f.lag):'<details class="trainer"><summary>'+tr('tip')+' · '+tr(g.skill+'Drill')+'</summary><div class="practice">'+tr('easy')+' '+tr(g.skill+'Do')+'</div></details>'
+ const buttons='<div class="row"><button class="pri" onclick="reviewClip('+l.i+')">↻ '+tr('replay')+' ½× · '+seconds(f.t)+'</button>'+(reviewPair?'<button onclick="comparePassage()">'+tr(priorTake?.file?'both':'path')+'</button>':'')+'</div>'
+ const context=lang==='en'?trainingCheck():'<details class="trainer"><summary>'+tr('felt')+'</summary><div class="practice">'+tr('input')+'<select onchange="localFelt(this.value)">'+['choose','leg','pull','air'].map(v=>'<option value="'+v+'">'+tr(v)+'</option>').join('')+'</select><p id="feltResult"></p></div></details>'
+ $('feedback').innerHTML='<div id="coachLesson">'+lessonMarkup(s,l.num)+'</div>'+buttons+drill+context+'<p class="minor">'+tr(diskOK&&!memoryOff?'stored':'temporary')+'</p>'
+ jump(f.t)
+}
+const sampleSet={goal:{key:'late',area:'Technique',skill:'timing',k:5},rows:[{num:1,value:.58,result:'base'},{num:2,value:.33,result:'toward'},{num:3,value:.08,result:'toward',vote:''}]}
+function rateMove(k,demo){
+ const s=demo?sampleSet:activeSet()
+ if(!s)return
+ const row=s.rows.at(-1)
+ row.vote=row.vote===k?'':k
+ if(!demo)saveBook()
+ $(demo?'sampleLesson':'coachLesson').innerHTML=lessonMarkup(s,row.num,demo)
+}
+function openHistory(){
+ const s=activeSet()
+ const cards=coachBook.sets.map(a=>{
+ const g=a.goal,v=a.rows.at(-1)
+ return '<article class="past"><div class="tiny cyan">'+tr(g.area)+' · '+tr('parts').split(',')[g.k]+' · '+new Date(v.ts).toLocaleDateString(lang)+'</div><h3>'+goalCue(g)+'</h3>'+progressBars(g,a.rows)+'<small>'+tr(g.skill==='timing'?'timeKey':g.key+'Key')+'</small><p>'+tr(v.result)+(v.vote?' · '+tr(v.vote):'')+'</p><div class="row">'+(a===s?'<strong class="mint">'+tr('active')+'</strong>':'<button onclick="resumeGoal('+a.id+')">'+tr('resume')+'</button>')+'<button class="flat" onclick="deleteGoal('+a.id+')">'+tr('remove')+'</button></div></article>'
+ }).join('')
+ popup(tr('history'),'<p>'+tr(diskOK&&!memoryOff?'stored':'temporary')+'</p>'+cards+'<details class="trainer" '+(!cards?'open':'')+'><summary>'+tr('illustration')+'</summary><div id="sampleLesson" class="practice">'+lessonMarkup(sampleSet,3,true)+'</div></details><button onclick="switchStorage()">'+tr(memoryOff?'allow':'disable')+'</button>')
+}
+function resumeGoal(id){
+ coachBook.active=id;lastTake=priorTake=reviewPair=null;saveBook()
+ if(assessment)assessment.lesson=null
+ modal.close();showAim()
+}
+function showAim(){
+ const s=activeSet()
+ if(!s)return
+ $('feedback').innerHTML='<div class="tiny cyan">'+tr('active')+'</div><h2>'+tr(s.goal.area)+'</h2><p>'+goalCue(s.goal)+'</p><p>'+tr('repeatFilm')+'</p>'
+}
+function deleteGoal(id){
+ if(!confirm(tr('confirmDelete')))return
+ coachBook.sets=coachBook.sets.filter(s=>s.id!==id)
+ if(id===coachBook.active)freshStart()
+ saveBook();openHistory()
+}
+function switchStorage(){
+ if(!memoryOff&&!confirm(tr('confirmOff')))return
+ memoryOff=!memoryOff;saveBook();openHistory()
+}
+
+for(const line of `repeatGain|Twice closer to the goal than on your first try, with control maintained or improved both times. Keep this version as a reference.|Deux essais plus proches de l’objectif que le premier, avec un contrôle égal ou meilleur à chaque fois. Garde cette version comme référence.|Dos intentos más cerca del objetivo que el primero, con igual o mayor control en ambos. Guarda esta versión como referencia.|Zweimal näher am Ziel als beim ersten Versuch, beide Male mit gleicher oder besserer Kontrolle. Nutze diese Variante als Referenz.
+priorControl|You felt less steady last time. Compare control first. Try a smaller adjustment if needed.|Tu te sentais moins stable au dernier essai. Compare d’abord le contrôle. Réduis le changement si besoin.|Sentiste menos estabilidad la última vez. Compara primero el control. Prueba un cambio menor si hace falta.|Beim letzten Mal warst du unsicherer. Vergleiche zuerst die Kontrolle. Probiere bei Bedarf eine kleinere Änderung.
+history|My progress|Mes progrès|Mi progreso|Fortschritt
+aimlate|Try bringing your hips into the move earlier. Check whether the speed peaks get closer.|Engage le bassin plus tôt. Les pics de vitesse se rapprochent-ils ?|Inicia antes el movimiento de cadera. ¿Se acercan los picos de velocidad?|Bewege die Hüfte früher. Liegen die Geschwindigkeitsspitzen näher zusammen?
+aimearly|Start the limb movement a little earlier. See if its speed peak moves closer to the hips’ peak.|Commence le geste du membre un peu plus tôt. Compare les pics de vitesse avec le bassin.|Inicia antes el movimiento de la extremidad. Compara los picos de velocidad con la cadera.|Bewege Hand oder Fuß etwas früher. Vergleiche den Zeitpunkt der höchsten Geschwindigkeit mit der Hüfte.
+aimpause|Try one continuous sweep. Does the mid-move slowdown disappear without losing precision?|Essaie un geste continu. Le ralentissement disparaît-il sans perte de précision ?|Prueba un gesto continuo. ¿Desaparece el frenado sin perder precisión?|Teste einen fließenden Zug. Bleibst du ohne Abbremsen präzise?
+aimsway|Try a smaller sideways hip shift. Keep the larger counterbalance if it feels steadier.|Réduis le décalage latéral du bassin. Garde le contrepoids initial s’il est plus stable.|Prueba un desplazamiento lateral de cadera menor. Mantén el contrapeso original si es más estable.|Teste weniger seitliche Hüftbewegung. Behalte das größere Gegengewicht, wenn es stabiler ist.
+aimretrace|Aim for the same point with less backtracking. Check accuracy at the finish.|Vise le même point avec moins de retours en arrière. Vérifie la précision finale.|Apunta al mismo punto con menos retroceso. Comprueba la precisión final.|Ziele mit weniger Rückbewegung auf dieselbe Stelle. Prüfe die Genauigkeit am Ende.
+timeKey|Hip speed peak relative to the moving limb. + later, − earlier. The goal is to test a smaller gap.|Pic de vitesse du bassin par rapport au membre. + après, − avant. Teste un écart réduit.|Pico de velocidad de la cadera respecto a la extremidad. + después, − antes. Prueba un desfase menor.|Zeitpunkt der höchsten Hüftgeschwindigkeit relativ zu Hand oder Fuß. + später, − früher. Teste einen kleineren Abstand.
+pauseKey|Slowdown between two speed peaks|Ralentissement entre deux pics de vitesse|Frenado entre dos picos de velocidad|Abbremsen zwischen zwei Geschwindigkeitsspitzen
+swayKey|Sideways return of the hips relative to the feet, as a percentage of torso length in view.|Retour latéral du bassin par rapport aux pieds, en pourcentage de la longueur visible du buste.|Retorno lateral de la cadera respecto a los pies, en porcentaje de la longitud visible del torso.|Seitliche Hüftrückbewegung relativ zu den Füßen in Prozent der sichtbaren Rumpflänge.
+retraceKey|Reversal along the movement line, as a percentage of visible torso length.|Retour sur l’axe du mouvement, en pourcentage de la longueur visible du buste.|Retroceso en el eje del movimiento como porcentaje de la longitud visible del torso.|Rückweg entlang der Bewegungsachse in Prozent der sichtbaren Rumpflänge.
+restart|Detected|Détecté|Detectado|Erkannt
+flow|Absent|Absent|Ausente|Keines
+base|Your first measurement|Ta première mesure|Tu primera medición|Dein erster Messwert
+baseLine|First try|Premier essai|Primer intento|Erster Versuch
+toward|Closer to the target|Plus près de l’objectif|Más cerca del objetivo|Näher am Ziel
+away|Further from the target|Plus loin de l’objectif|Más lejos del objetivo|Weiter vom Ziel
+stable|No clear change|Pas de changement net|Sin cambio claro|Keine klare Änderung
+unknown|The target was not visible. Your reference is unchanged.|Cible non visible. Référence conservée.|No se veía el objetivo. Se mantiene la referencia.|Ziel nicht sichtbar. Referenz bleibt erhalten.
+different|No reliable match. Your previous cue is saved. Repeat from the same angle or start a new move.|Pas de correspondance fiable. Conseil conservé. Reprends le même angle ou commence un autre mouvement.|Sin coincidencia fiable. Se conserva el consejo. Repite desde el mismo ángulo o inicia otro movimiento.|Keine sichere Zuordnung. Dein Hinweis bleibt gespeichert. Wiederhole aus demselben Winkel oder starte einen neuen Zug.
+control|Did the move feel more controlled?|As-tu eu plus de contrôle ?|¿Has tenido más control?|Hattest du mehr Kontrolle?
+better|Better|Mieux|Mejor|Besser
+same|Same|Pareil|Igual|Gleich
+worse|Worse|Moins bien|Peor|Schlechter
+rethink|You felt less control|Tu as perdu en contrôle|Has sentido menos control|Weniger Kontrolle gespürt
+confirmed|Target closer, control better|Progrès mesuré et ressenti|Avance medido y sentido|Messwert und Gefühl besser
+sameFeel|No difference in control|Même contrôle|Mismo control|Gleiche Kontrolle
+feltBetter|You felt more control|Tu as gagné en contrôle|Has sentido más control|Mehr Kontrolle gespürt
+verify|Check whether the change also helped your accuracy. Repeat once before keeping it.|Vérifie si tu gagnes aussi en précision. Répète une fois avant de garder ce geste.|Comprueba si también mejora la precisión. Repite antes de quedarte con el cambio.|Prüfe auch die Genauigkeit. Wiederhole den Zug, bevor du die Änderung beibehältst.
+repeatFilm|Film the same move again from this angle. I’ll check this cue first.|Refilme le même geste sous cet angle. Je vérifierai ce point en premier.|Graba el mismo paso desde este ángulo. Comprobaré primero este objetivo.|Filme denselben Zug aus diesem Winkel. Ich prüfe zuerst dieses Ziel.
+restore|Return to the more controlled version. Do not chase the number.|Reviens au geste le mieux maîtrisé. Le chiffre est secondaire.|Vuelve al gesto que controlabas mejor. La cifra es secundaria.|Kehre zur kontrollierteren Variante zurück. Die Zahl ist zweitrangig.
+reproduce|Repeat the version that felt better. Check whether you can reproduce the finish.|Répète la version la mieux maîtrisée. Vérifie la précision finale.|Repite la versión que controlaste mejor. Comprueba si reproduces el final.|Wiederhole die bessere Variante. Prüfe, ob dir der Abschluss erneut gelingt.
+smaller|Try a smaller adjustment on easier terrain and compare how you finish.|Réduis le changement sur un passage plus facile et compare la fin.|Prueba un ajuste menor en un paso fácil y compara el final.|Teste eine kleinere Änderung an einer leichten Stelle und vergleiche den Abschluss.
+vary|Rehearse slowly once, then return to your natural pace. Check precision.|Essaie une fois lentement puis reprends ton rythme. Vérifie la précision.|Ensaya despacio una vez y vuelve a tu ritmo. Comprueba la precisión.|Übe einmal langsam und kehre zu deinem Tempo zurück. Prüfe die Genauigkeit.
+stored|On this browser only · Up to 8 moves and 30 results each. Movement data saved without videos. Manage in My progress.|Dans ce navigateur uniquement · 8 mouvements et 30 résultats chacun. Données sans vidéo. Gérer dans Mes progrès.|Solo en este navegador · 8 movimientos y 30 resultados por movimiento. Datos sin vídeo. Gestiona en Mi progreso.|Nur in diesem Browser · Bis zu 8 Züge mit je 30 Ergebnissen. Bewegungsdaten ohne Videos. Unter Fortschritt verwalten.
+temporary|Session only. History may disappear on reload.|Session uniquement. L’historique peut disparaître au rechargement.|Solo esta sesión. El historial puede perderse al recargar.|Nur diese Sitzung. Beim Neuladen kann der Verlauf verloren gehen.
+illustration|Example · Simulated results|Exemple · Résultats simulés|Ejemplo · Resultados simulados|Beispiel · Simulierte Ergebnisse
+active|Active goal|Objectif actif|Objetivo activo|Aktuelles Ziel
+resume|Resume|Reprendre|Retomar|Fortsetzen
+remove|Delete|Supprimer|Borrar|Löschen
+allow|Save progress on this device|Enregistrer sur cet appareil|Guardar en este dispositivo|Auf diesem Gerät speichern
+disable|Use session only|Session uniquement|Solo esta sesión|Nur diese Sitzung
+confirmOff|Remove saved coach history from this browser? It will stay available in this tab until reload.|Effacer les progrès enregistrés ? Ils resteront dans cet onglet jusqu’au rechargement.|¿Borrar el historial guardado? Seguirá en esta pestaña hasta recargar.|Gespeicherten Verlauf löschen? Er bleibt bis zum Neuladen in diesem Tab.
+confirmDelete|Delete this move and its progress?|Supprimer ce mouvement et ses progrès ?|¿Borrar este paso y su progreso?|Diesen Zug und seinen Verlauf löschen?
+path|Movement paths|Trajectoires|Trayectorias|Bewegungswege
+trajectory|Solid line now, dashed line before. Dots follow the same phase.|Trait plein maintenant, pointillé avant. Les points suivent la même phase.|Línea continua actual y discontinua anterior. Los puntos siguen la misma fase.|Durchgezogen jetzt, gestrichelt vorher. Die Punkte zeigen dieselbe Phase.`.split('\n')){
+ const [k,...v]=line.split('|');copybook[k]=v
+}
+
+function pathView(a,b,key){
+ const axis=key==='sway'?2:0
+ const seq=z=>z.seq.map(v=>v.slice(axis,axis+2))
+ const lines=[seq(b),seq(a)]
+ const points=lines.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+ const x= Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
+ const scale=Math.min(278/Math.max(.01,w),112/Math.max(.01,h))
+ const coords=lines.map(l=>l.map(([u,v])=>[150+(u-x-w/2)*scale,68+(v-y-h/2)*scale]))
+ const svg='<svg role="img" aria-label="'+tr('path')+'" viewBox="0 0 300 136" style="width:100%;max-height:160px;background:#0b141a;border-radius:12px">'+coords.map((l,i)=>'<polyline points="'+l.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+(i?'#bdfa76':'#80cfff')+'" stroke-width="2.5" '+(i?'':'stroke-dasharray="4 4"')+'/><circle id="phaseDot'+i+'" r="'+(i?4:6)+'" fill="'+(i?'#bdfa76':'#80cfff')+'" cx="'+l[0][0]+'" cy="'+l[0][1]+'"/>').join('')+'</svg>'
+ return {coords,svg}
+}
+function coachPaths(){
+ const p=reviewPair
+ if(!p)return
+ const path=pathView(p.a,p.b,activeSet()?.goal.key)
+ if(priorTake?.file&&!oldUrl)oldUrl=URL.createObjectURL(priorTake.file)
+ const videos=oldUrl?'<div class="duet"><div>'+tr('previous')+'<video muted playsinline id="earlier"></video></div><div>'+tr('current')+'<video muted playsinline id="later"></video></div></div>':''
+ popup(oldUrl?tr('both'):tr('path'),videos+path.svg+'<small>'+tr('trajectory')+'</small><input type="range" min="0" max="'+(p.map.length-1)+'" value="0" aria-label="'+tr('path')+'" id="phase" style="width:100%">')
+ const phase=$('phase'),left=$('earlier'),right=$('later')
+ phase.oninput=()=>{
+ if(reviewPair!==p)return
+ const [now,then]=p.map[+phase.value]
+ if(left?.readyState)left.currentTime=p.b.f.start+then/priorTake.hz
+ if(right?.readyState)right.currentTime=p.a.f.start+now/lastTake.hz
+ for(const [j,k] of [then,now].entries()){
+ const dot=$('phaseDot'+j),point=path.coords[j][k]
+ dot?.setAttribute('cx',point[0]);dot?.setAttribute('cy',point[1])
+ }
+ }
+ if(oldUrl){left.onloadedmetadata=right.onloadedmetadata=phase.oninput;left.src=oldUrl;right.src=url}
+}
+
 function shareSheet(){
  if(!videoLength)return
  const t=film.currentTime
@@ -1753,7 +2022,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft')step(-.04)
  if(e.key==='m')mark()
 })
-languageChange(lang,true)
+readBook();languageChange(lang,true)
 demoOpen(1)
 
 </script></html>
