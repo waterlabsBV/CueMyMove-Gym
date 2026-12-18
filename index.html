@@ -83,7 +83,7 @@ button,input,textarea,select,.btn{font:inherit;color:inherit;border:1px solid va
 }
 body{font-size:16px}#modelCheck{font-size:14px;color:var(--c);padding:4px 8px;opacity:1}#language{font-size:16px;padding:7px;min-height:44px}#top>div{flex:1;min-width:120px}#top h1{font-size:clamp(17px,3vw,26px)}#top{gap:4px}#fresh{font-size:14px}#feedback{overflow-wrap:anywhere}
 @media(max-width:760px){.brand span{display:none}header{gap:5px}.brand{font-size:17px}#modelCheck{max-width:48%}#language{max-width:42%}#loop{font-size:14px}}
-</style>
+#targetToggle{width:100%;margin-top:8px;font-size:14px;color:var(--m)}#targetToggle[aria-pressed=true]{color:var(--a);border-color:#506841}</style>
 <main>
 <header><div class="brand"><svg width="35" height="32" viewBox="0 0 38 32" fill="none" stroke="#bdfa76" stroke-width="4" stroke-linejoin="round"><path d="M2 28 16 4 22 14 26 8 36 28H2 M12 28 22 14"/><circle cx="27" cy="21" r="2" fill="#bdfa76" stroke="none"/></svg>CueMyMove <span>CLIMB</span></div><select aria-label="Language · Langue · Idioma · Sprache" id="language" onchange="languageChange(this.value)"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select><button hidden class="flat" id="fresh" onclick="freshStart()">New move</button>
 <div class="row" id="dock"><button class="phoneOnly" onclick="$('feedback').scrollIntoView({block:'start'})">Coach ↓</button><button class="pri" onclick="recordAttempt()">●  Record</button><button onclick="document.getElementById('quickFile').click()">Import clip</button><input hidden type="file" id="phoneClip" accept="video/*" capture="environment" onchange="if(this.files[0])loadPhoneClip(this.files[0]);this.value=''"><input hidden type="file" id="quickFile" accept="video/*" onchange="if(this.files[0])loadFilm(this.files[0],this.files[0].name);this.value=''"></div></header>
@@ -95,7 +95,7 @@ body{font-size:16px}#modelCheck{font-size:14px;color:var(--c);padding:4px 8px;op
 <div class="controls"><button id="play" class="pri" aria-label="Play or pause" onclick="toggle()">▶</button><button onclick="step(-.04)" aria-label="Back 40 milliseconds">‹</button><button onclick="step(.04)" aria-label="Forward 40 milliseconds">›</button>
 <select aria-label="Playback speed" id="rate" onchange="film.playbackRate=+this.value"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
 <button id="loop" aria-pressed="false" onclick="loopMove()">Loop</button></div>
-</div><a id="download" class="btn" hidden download>Save recording ↓</a></div><section id="feedback" aria-live="polite"></section></div>
+</div><button hidden id="targetToggle" onclick="toggleTarget()"></button><a id="download" class="btn" hidden download>Save recording ↓</a></div><section id="feedback" aria-live="polite"></section></div>
 <p class="minor" id="gymHint">Film one move with hands and feet in view. Keep the camera fixed for the next try. Comparisons last until you reload this tab. Save recordings you want to keep.</p>
 <details id="insights"><summary>Movement details &amp; replay tools</summary><section id="report" class="below" aria-live="polite" hidden></section><div class="layout"><div><div><button id="overlay"  onclick="overlay=!overlay;this.classList.toggle('active',overlay);draw()">Pose</button><div class="between" style="margin-top:14px"><span class="tiny" id="count"></span><button class="flat" onclick="mark()">＋ Mark move</button></div><div id="strip"></div></div>
 <div class="actions"><button onclick="scanDialog()">⌁ Scan a window</button><button onclick="editMove()">Plot joints</button><button onclick="pin()">Pin for A/B</button></div>
@@ -118,7 +118,7 @@ body{font-size:16px}#modelCheck{font-size:14px;color:var(--c);padding:4px 8px;op
 <label>How did the movement feel?<textarea id="notes" rows="2" maxlength="800" placeholder="I wanted a sustained gesture but felt two short bursts."></textarea></label>
 <div class="between"><button onclick="save()">Save attempt</button><span id="quality" class="minor"></span></div></section>
 </details><footer><details><summary>How to read the measurements · Privacy · Film credits</summary>
-<p>Film one climber with the phone fixed, facing the wall. Keep hands, feet and holds visible. Use a short clip around the crux. Review on the ground. Keep filming separate from belaying and spotting.</p>
+<p>Centre the intended climber with the phone fixed, facing the wall. Keep hands, feet and holds visible. Use a short clip around the crux. Review on the ground. Keep filming separate from belaying and spotting.</p>
 <p>All geometry is projected in the image. Pelvis position, arm angles and foot height cannot establish centre of mass, hold quality, actual loading, strength or flexibility limits. Foreshortening and steep walls distort them. Different beta can work. No safety, medical or equipment assessment.</p>
 <p>Video stays in this tab unless you save or share it. Automatic pose analysis loads MediaPipe from jsDelivr and Google. No API key or automatic video upload. Your phone camera may record sound. Analysis uses images only. Logbook stores text and measurements in browser storage, never video. Local file storage availability varies. Only share footage with permission.</p>
 <p>Two silent resized films and stills under their original licences. <a href="https://commons.wikimedia.org/wiki/File:Indoor_climbing_Chiba-Japan_2025_11_16.webm" target="_blank" rel="noopener">Indoor climbing Chiba-Japan 2025 11 16</a> by Nesnad · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Indoor_Bouldering_V3_Rock_Spot.webm" target="_blank" rel="noopener">Indoor Bouldering V3 Rock Spot</a> by Cryptic C62 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. No endorsement implied.</p></details></footer>
@@ -352,6 +352,7 @@ function draw(){
  if(!(m&&Math.abs(t-m.t)<.045))m=samples.find(s=>Math.abs(s.t-t)<=.125)
  let pts=editor?.p||m?.p||[]
  $('badge').textContent=editor?'Plot · '+parts[editor.i]:m?.source||'Review · '+seconds(t)
+ drawTarget(ctx,t,x,y,w,h)
  if(!overlay&&!editor)return
  let p=pts.map(a=>a?[x+a[0]*w,y+a[1]*h]:null)
  function line(a,b,c,l=2){if(!a||!b)return;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineWidth=l;ctx.strokeStyle=c;ctx.stroke()}
@@ -457,7 +458,7 @@ async function poseModel(){
  if(model)return model
  const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14'
  const {PoseLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs')
- model=await PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'},runningMode:'VIDEO',numPoses:2,minPoseDetectionConfidence:.55,minTrackingConfidence:.55})
+ model=await PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'},runningMode:'VIDEO',numPoses:4,minPoseDetectionConfidence:.55,minTrackingConfidence:.55})
  return model
 }
 function scanDialog(){
@@ -491,9 +492,8 @@ async function scan(auto=false){
  let t=from+idx/hz
  $('msg').textContent=(detector?tr('review'):tr('offline'))+' · '+seconds(t);$('progress').value=(t-from)/(to-from)
  await seekTo(t)
- let p=[],shoes=[],count=0
- if(detector){try{clock+=1000/hz;let people=detector.detectForVideo(film,clock).landmarks;count=people.length;p=readPose(people)
- if(people.length===1)shoes=[29,31,30,32].map(k=>{let v=people[0][k];return v?.visibility>=.65&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1?[v.x,v.y]:null})}catch{detector=null;problem='Pose scan interrupted. '}}
+ let people=[]
+ if(detector){try{clock+=1000/hz;people=detector.detectForVideo(film,clock).landmarks}catch{detector=null;problem='Pose scan interrupted. '}}
  ctx.drawImage(film,0,0,80,60);let pix=ctx.getImageData(0,0,80,60).data,change=frameChange(last,pix)
  if(!idx)for(let y=0;y<60;y+=10)for(let x=0;x<80;x+=10){
  let sum=0
@@ -502,10 +502,13 @@ async function scan(auto=false){
  }
  last=pix
  if(idx%(hz/4)===0){change.drift=change.drift||frameChange(coarseImage,pix).drift;coarseImage=pix}
- rows.push({t,p,shoes,a:metrics(p,ratio()),people:count,...change,source:p.filter(Boolean).length?'Pose estimate':'Image change'})
+ const pool=people.map(l=>targetCandidate(l,pix,ratio())).filter(Boolean)
+ rows.push({t,p:[],shoes:[],a:metrics([],ratio()),detected:people.length,people:0,pool,...change,source:'Image change'})
  }
  if(stop){jump(was);if(auto)retryReport('Scan cancelled.');return}
+ const tracking=followClimber(rows,ratio(),hz)
  const dense=rows;let report=auto?analyseMotion(rows,ratio(),hz,problem):null
+ if(report)report.tracking=tracking
  if(auto)rows=rows.filter((_,i)=>i%(hz/4)===0||report.findings.some(f=>f.t===rows[i].t)||rows[i].t===report.preview)
  if(!auto)transitions(rows,ratio())
  let candidates=auto?[]:selectMoves(rows)
@@ -523,6 +526,8 @@ async function scan(auto=false){
  }
  moves=moves.filter(m=>m.source==='Manual plot'||m.source==='Marked frame')
  if(stop){jump(was);retryReport("Scan cancelled.");return}
+ targetTrace=tracking.selected?{hz,points:dense.map(z=>z.p[0]||null)}:null
+ $('targetToggle').hidden=true
  assessment=report
  }
  samples=auto?dense.filter((_,i)=>i%(hz/4)===0):rows;stats=summarise(samples,ratio())
@@ -1216,7 +1221,7 @@ function movementCard(f,i,r){
 function renderMovement(r){presentAssessment(r)
  const root=$('report');root.hidden=false
  const [lead,...more]=r.findings
- const note=[r.problem,r.good<r.total*.35?'Limited pose coverage. Only the visible sections can be reviewed.':'',r.group?r.group+' samples contained multiple people and were excluded.':'',r.unstable>r.total*.06?'Large image changes detected. Camera motion can mimic body movement.':''].filter(Boolean).join(' ')
+ const note=[r.problem,r.good<r.total*.35?'Limited pose coverage. Only the visible sections can be reviewed.':'',r.tracking?.crowded?r.tracking.crowded+' samples with multiple people. '+r.tracking.selected+' samples linked to the selected climber. '+r.tracking.skipped+' samples with detections left unassigned.':'',r.unstable>r.total*.06?'Large image changes detected. Camera motion can mimic body movement.':''].filter(Boolean).join(' ')
  root.innerHTML=`<div class="between"><div><div class="tiny mint">${r.example?'Movement study · annotated example':'Movement study · automatic'}</div><h2>${lead?'Your movement in time':'Capture quality'}</h2></div><div class="row"><button onclick="downloadReport()">Save report ↓</button><button onclick="runAuto()">${r.example?'Run automatic tracking':'Scan again'}</button></div></div>
  ${tiles([['Torso visible',Math.round(r.good*100/r.total)+'%'],['Foot phrases',r.feet],['Wrist phrases',r.reaches]])}
  ${note?'<p class="warning">'+esc(note)+'</p>':''}
@@ -1230,6 +1235,7 @@ function renderMovement(r){presentAssessment(r)
 // Session only. Match short gestures by constrained dynamic time warping.
 let lastTake=null,priorTake=null,incoming=null,reviewPair=null,oldUrl=null
 function beginTake(file,j){
+ targetTrace=null;showTarget=true;$('targetToggle').hidden=true
  incoming=j<0?file:null
  reviewPair=null
  if(oldUrl)URL.revokeObjectURL(oldUrl)
@@ -1307,6 +1313,11 @@ function feedbackError(message,retry=true){
  $('feedback').innerHTML='<h2>'+tr('error')+'</h2><p>'+esc(lang==='en'?message:message===tr('offline')?message:tr('lost'))+'</p>'+(retry?'<button onclick="runAuto()">'+tr('retry')+'</button>':'')
 }
 function presentAssessment(r){
+ trackingBadge(r)
+ if(r.tracking?.ambiguous){
+ $('feedback').innerHTML='<h2>'+tr('uncertain')+'</h2><p>'+tr('closer')+'</p>'
+ return
+ }
  const match=which<0?reviewPair:null
  const allowed=r.example||r.baseline||which>=0&&!r.problem&&r.good>=r.total*.55&&!r.group&&r.unstable<=r.total*.15
  const focus=pickFocus(r,match,allowed)
@@ -1454,7 +1465,10 @@ session|On this device|Sur cet appareil|En este dispositivo|Auf diesem Gerät
 example|Annotated example|Exemple annoté|Ejemplo anotado|Kommentiertes Beispiel
 loop|Loop|Boucle|Bucle|Loop
 save|Save video ↓|Enregistrer la vidéo ↓|Guardar vídeo ↓|Video speichern ↓
-hint|Film one climber for 5–15 s, hands and feet visible. Keep the phone fixed and this tab open for both tries. Video analysis runs on your device. Save each clip before starting another.|Filme une seule personne pendant 5 à 15 s, mains et pieds visibles. Garde le téléphone fixe et cet onglet ouvert pour les deux essais. La vidéo est analysée sur ton appareil. Enregistre chaque vidéo avant de passer à la suivante.|Graba a una sola persona durante 5–15 s con manos y pies visibles. Mantén el móvil fijo y esta pestaña abierta para ambos intentos. El análisis se realiza en tu dispositivo. Guarda cada vídeo antes del siguiente.|Filme eine Person 5–15 Sekunden lang mit sichtbaren Händen und Füßen. Lass das Handy für beide Versuche an derselben Stelle und den Tab geöffnet. Die Analyse läuft auf deinem Gerät. Speichere jedes Video vor dem nächsten Versuch.
+target|Climber tracked|Suivi du grimpeur|Seguimiento|Person verfolgt
+uncertain|Which climber?|Plusieurs grimpeurs possibles|Varias personas escalando|Mehrere mögliche Personen
+closer|Two movement tracks look equally likely. Centre the intended climber and try a tighter clip. The previous reference is unchanged.|Deux trajectoires se ressemblent. Centre la personne à suivre et resserre le cadrage. La référence précédente reste inchangée.|Hay dos trayectorias igual de probables. Centra a quien quieras seguir y ajusta el encuadre. Se mantiene la referencia anterior.|Zwei Bewegungsverläufe sind ähnlich wahrscheinlich. Filme die gewünschte Person mittig und etwas näher. Die bisherige Referenz bleibt erhalten.
+hint|Centre the climber for 5–15 s, hands and feet visible. Keep the phone fixed and this tab open for both tries. Video analysis runs on your device. Save each clip before starting another.|Centre la personne à suivre pendant 5 à 15 s, mains et pieds visibles. Garde le téléphone fixe et cet onglet ouvert pour les deux essais. La vidéo est analysée sur ton appareil. Enregistre chaque vidéo avant de passer à la suivante.|Centra a quien quieras seguir durante 5–15 s con manos y pies visibles. Mantén el móvil fijo y esta pestaña abierta para ambos intentos. El análisis se realiza en tu dispositivo. Guarda cada vídeo antes del siguiente.|Filme die gewünschte Person mittig 5–15 Sekunden lang mit sichtbaren Händen und Füßen. Lass das Handy für beide Versuche an derselben Stelle und den Tab geöffnet. Die Analyse läuft auf deinem Gerät. Speichere jedes Video vor dem nächsten Versuch.
 lab|Movement details & replay tools|Analyse avancée (anglais)|Análisis avanzado (inglés)|Details und Werkzeuge (Englisch)
 log|Session notes and progress|Carnet (anglais)|Diario (inglés)|Trainingstagebuch (Englisch)
 privacy|Privacy and credits|Confidentialité et crédits (anglais)|Privacidad y créditos (inglés)|Datenschutz und Quellen (Englisch)
@@ -1463,7 +1477,7 @@ cancel|Cancel|Annuler|Cancelar|Abbrechen
 stop|Stopping…|Arrêt…|Cancelando…|Wird beendet…
 retry|Retry|Réessayer|Reintentar|Erneut versuchen
 error|Review paused|Analyse interrompue|Análisis interrumpido|Analyse unterbrochen
-lost|No clear movement. Keep one climber in view from hands to feet and try a short MP4 clip.|Mouvement incertain. Cadre une seule personne des mains aux pieds et essaie une courte vidéo MP4.|No se distingue el movimiento. Encuadra a una sola persona de pies a manos y prueba con un MP4 corto.|Keine eindeutige Bewegung. Filme eine Person mit sichtbaren Händen und Füßen und versuche es mit einem kurzen MP4-Video.
+lost|No clear movement. Keep the climber in view from hands to feet and try a short MP4 clip.|Mouvement incertain. Cadre la personne des mains aux pieds et essaie une courte vidéo MP4.|No se distingue el movimiento. Encuadra a la persona de pies a manos y prueba con un MP4 corto.|Keine eindeutige Bewegung. Filme eine Person mit sichtbaren Händen und Füßen und versuche es mit einem kurzen MP4-Video.
 offline|Check the connection and reload the model. Your clip stays here.|Vérifie ta connexion et recharge le modèle. La vidéo reste ici.|Comprueba la conexión y vuelve a cargar el modelo. El vídeo sigue aquí.|Prüfe die Verbindung und lade das Modell erneut. Dein Video bleibt hier.
 reset|Comparison cleared. Record a new attempt.|Comparaison effacée. Filme un nouvel essai.|Comparación borrada. Graba otro intento.|Vergleich gelöscht. Filme einen neuen Versuch.
 next|Next try|Prochain essai|Próximo intento|Nächster Versuch
@@ -1570,6 +1584,122 @@ function translatedReview(r,focus,pair,match,i,f,allowed){
  jump(f.t)
 }
 function localFelt(v){$('feltResult').textContent=v==='choose'?'':tr(v+'Plan')+' '+tr('safe')}
+
+
+// A track exists only during this scan. No faces or persistent identifiers.
+function targetCandidate(landmarks,pix,aspect){
+ const p=readPose([landmarks]),a=metrics(p,aspect)
+ if(!p[0]||!p[1]||!p[2]||!(a.trunk>.055&&a.trunk<.68))return null
+ const shoulder=midPoint(p[1],p[2]),centre=midPoint(shoulder,p[0])
+ const torso=[centre[0]*aspect,centre[1]],colour=[]
+ // Sample inside the torso, away from the head and background edges.
+ for(const h of [.3,.5,.7])for(const w of [-.14,0,.14]){
+  const [x,y]=centre.map((v,j)=>shoulder[j]*(1-h)+p[0][j]*h+w*(p[1][j]-p[2][j]))
+  const n=4*(80*clamp(Math.floor(60*y),0,59)+clamp(Math.floor(80*x),0,79))
+  if(pix?.[n+3])colour.push([pix[n],pix[n+1],pix[n+2]])
+ }
+ const tone=colour.length?[0,1,2].map(j=>median(colour.map(c=>c[j]))):null
+ const shoes=[29,31,30,32].map(k=>{const v=landmarks[k];return v?.visibility>=.65&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1?[v.x,v.y]:null})
+ const raised=[5,6].filter(k=>p[k]&&p[k][1]<=shoulder[1]+.12*a.trunk).length
+ return {p,a,shoes,torso,tone,raised,centre}
+}
+function toneDistance(a,b){return a&&b?Math.hypot(...a.map((v,j)=>v-b[j]))/255:0}
+function linkCost(track,c,t,aspect){
+ const prev=track.last,dt=t-track.t,scale=(prev.a.trunk+c.a.trunk)/2
+ const growth=Math.abs(Math.log(c.a.trunk/prev.a.trunk))
+ const predicted=prev.torso.map((x,j)=>x+track.velocity[j]*Math.min(.3,dt))
+ const delta=dist(predicted,c.torso)/scale
+ const colour=toneDistance(track.tone,c.tone)
+ if(growth>.48||delta>Math.min(1.05,.32+dt*1.6)||colour>.63||dt>.45&&colour>.34)return Infinity
+ const offsets=[0,1,2,5,6,9,10].filter(k=>prev.p[k]&&c.p[k]).map(k=>{
+  const rel=z=>[(z.p[k][0]-z.centre[0])*aspect/z.a.trunk,(z.p[k][1]-z.centre[1])/z.a.trunk]
+  return dist(rel(c),rel(prev))
+ })
+ const score=delta+.5*growth+.85*colour+.3*median(offsets)+dt*.08
+ return score<1.18?score:Infinity
+}
+function trackRank(track,aspect,hz){
+ const entries=track.list
+ let reach=0,motion=0,rise=0,steps=0,central=0,feet=0
+ for(let j=0;j<entries.length;j++){
+  const {c,t}=entries[j],prev=entries[j-1]
+  reach+=c.raised===2?1:c.raised ? .78 : 0
+  central+=1-Math.min(1,2*Math.abs(c.centre[0]-.5))
+  feet+=Number(!!(c.p[9]||c.p[10]))
+  if(!prev||t-prev.t>.38)continue
+  const speed=k=>prev.c.p[k]&&c.p[k]?Math.hypot((c.p[k][0]-prev.c.p[k][0])*aspect,c.p[k][1]-prev.c.p[k][1])/c.a.trunk/(t-prev.t):null
+  const speeds=[5,6,9,10].map(speed).filter(valid)
+  if(c.raised&&speeds.length>=2&&Math.min(...speeds)<.36&&Math.max(...speeds)>.4)motion++
+  rise+=c.raised?Math.min(.1,Math.max(0,(prev.c.p[0][1]-c.p[0][1])/c.a.trunk-.01)):0
+  steps+=c.raised&&(c.a.step>.23||c.a.high>-.33)?1:0
+ }
+ const n=entries.length
+ const size=median(entries.map(e=>e.c.a.trunk))
+ const score=(.52*reach/n+.14*steps/n+.12*motion/n+.09*Math.min(1,rise*hz/n)+.06*central/n+.04*feet/n+.03*Math.min(1,size/.24))*Math.sqrt(n/hz)
+ return {track,score,qualified:n>=Math.ceil(.55*hz)&&reach>=.2*hz}
+}
+function followClimber(rows,aspect,hz){
+ const tracks=[]
+ let active=[],crowded=0,skipped=0
+ for(const row of rows){
+  const pool=row.pool||[]
+  delete row.pool
+  if(row.detected>1)crowded++
+  active=active.filter(a=>row.t-a.t<=1.5)
+  const links=[],blocked=new Set()
+  for(const c of pool){
+   if(pool.some(b=>b!==c&&dist(c.torso,b.torso)<.42*Math.min(c.a.trunk,b.a.trunk)))blocked.add(c)
+   for(const a of active){
+    const cost=linkCost(a,c,row.t,aspect)
+    if(valid(cost))links.push({a,c,cost})
+   }
+  }
+  links.sort((a,b)=>a.cost-b.cost)
+  for(const c of pool){
+   if(blocked.has(c))continue
+   const best=links.find(e=>e.c===c)
+   let a=best?.a
+   if(best){
+    const competitor=links.find(e=>e!==best&&(e.a===a||e.c===c))
+    if(competitor&&competitor.cost-best.cost<.14)continue
+   }else{
+    a={list:[],velocity:[0,0],tone:c.tone}
+    tracks.push(a);active.push(a)
+   }
+   if(a.last){
+    const dt=row.t-a.t
+    a.velocity=a.velocity.map((v,j)=>dt>.35?0:.55*v+.45*(c.torso[j]-a.last.torso[j])/dt)
+    if(c.tone&&a.tone)a.tone=a.tone.map((v,j)=>.93*v+.07*c.tone[j])
+   }
+   a.last=c;a.t=row.t;a.list.push({row,t:row.t,c})
+  }
+ }
+ const ranked=tracks.map(a=>trackRank(a,aspect,hz)).filter(v=>v.qualified).sort((a,b)=>b.score-a.score)
+ const top=ranked[0]
+ const ambiguous=!!top&&ranked.slice(1).some(b=>b.score>=top.score*.82)
+ if(top&&!ambiguous)for(const {row,c} of top.track.list){
+  Object.assign(row,{p:c.p,a:c.a,shoes:c.shoes,people:1,source:'Pose estimate'})
+ }
+ for(const row of rows)if(row.detected&&!row.people)skipped++
+ return {crowded,skipped,ambiguous,selected:top&&!ambiguous?top.track.list.length:0}
+}
+let targetTrace=null,showTarget=true
+function drawTarget(ctx,t,x,y,w,h){
+ if(!showTarget||!targetTrace||editor||busy)return
+ const pt=targetTrace.points[Math.round(t*targetTrace.hz)]
+ if(!pt)return
+ ctx.save();ctx.beginPath();ctx.arc(x+pt[0]*w,y+pt[1]*h,7,0,Math.PI*2)
+ ctx.strokeStyle='#071813';ctx.lineWidth=5;ctx.stroke()
+ ctx.strokeStyle='#bdfa76';ctx.lineWidth=3;ctx.stroke();ctx.restore()
+}
+function trackingBadge(r){
+ const info=r.tracking
+ if(!info?.selected)return
+ const b=$('targetToggle')
+ b.hidden=false;b.textContent='◎ '+tr('target')+' · '+Math.round(100*info.selected/r.total)+'%'
+ b.setAttribute?.('aria-pressed',String(showTarget))
+}
+function toggleTarget(){showTarget=!showTarget;$('targetToggle').setAttribute('aria-pressed',String(showTarget));draw()}
 
 
 function shareSheet(){
